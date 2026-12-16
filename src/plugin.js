@@ -1,8 +1,8 @@
 "use strict";
-const {Plugin, ItemView, Menu, Notice, PluginSettingTab, Setting, setIcon, parseLinktext, normalizePath, getLanguage, moment} = require("obsidian");
+const {Plugin, ItemView, Menu, Notice, PluginSettingTab, Setting, setIcon, parseLinktext, normalizePath, requireApiVersion, getLanguage, moment} = require("obsidian");
 const {localize} = require("./language");
 // getLanguage was introduced in Obsidian 1.8.7. Use the host locale on older versions.
-const ui = localize(typeof getLanguage==="function" ? getLanguage() : moment?.locale?.() || "en");
+const ui = localize(requireApiVersion("1.8.7") ? getLanguage() : moment?.locale?.() || "en");
 const {makeBoard,saveBoard,writingFolder} = require("./creation");
 const {numberSequence, branchRows, graphSteps, updateLinks, inScope, byName, atlasLayout, outsideLinks} = require("./graph");
 const SVG_LIMIT = 160;
@@ -870,7 +870,7 @@ class Options extends PluginSettingTab {
     return [{name:ui.folder,desc:ui.folderDesc,render:setting=>this.renderFolder(setting)}];
   }
   display() {
-    if(typeof super.getSettingDefinitions==="function") return super.display();
+    if(requireApiVersion("1.13.0")) return super.display();
     this.containerEl.replaceChildren();
     this.renderFolder(new Setting(this.containerEl).setName(ui.folder).setDesc(ui.folderDesc));
   }
@@ -1030,7 +1030,7 @@ module.exports = class SlipboxClusters extends Plugin {
       leaf = ws.getLeaf("tab");
       await leaf.setViewState({type:VIEW, active:true});
     }
-    if (typeof ws.revealLeaf === "function") await ws.revealLeaf(leaf);
+    if (requireApiVersion("1.7.2")) await ws.revealLeaf(leaf);
     else ws.setActiveLeaf(leaf, {focus:true});
     if (leaf.view instanceof ClusterView) {
       if (!leaf.view.graph) await leaf.view.refresh(false);

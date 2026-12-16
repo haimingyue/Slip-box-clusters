@@ -1,4 +1,4 @@
-.view-content.sc-container, .sc-container { padding: 0 !important; overflow: hidden; }
+.workspace-leaf-content .view-content.sc-container, .sc-container { padding: 0; overflow: hidden; }
 .sc-app {
   --bg: var(--background-primary, #fff);
   --surface: var(--background-secondary, #f6f7f9);

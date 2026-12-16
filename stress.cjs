@@ -30,7 +30,7 @@ const read=name=>fs.readFileSync(path.join(__dirname,name),"utf8");
     }
     class ItemView {constructor(){this.app=app;this.contentEl=document.querySelector("#view");}}
     const mod={};
-    new Function("module","require",code)(mod,()=>({Plugin,ItemView,getLanguage:()=>"zh",setIcon(){},PluginSettingTab:class{},parseLinktext:link=>({path:link})}));
+    new Function("module","require",code)(mod,()=>({Plugin,ItemView,requireApiVersion:()=>true,getLanguage:()=>"zh",setIcon(){},PluginSettingTab:class{},parseLinktext:link=>({path:link})}));
     const plugin=new mod.exports();
     await plugin.onload();
     const view=plugin.view;

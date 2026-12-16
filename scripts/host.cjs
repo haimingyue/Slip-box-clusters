@@ -43,7 +43,7 @@ module.exports = async function mount(page,files,locale="zh",legacy=false) {
      for(const [tag,attrs] of icons[name]){const child=document.createElementNS(ns,tag);icon.append(child);for(const k in attrs) child.setAttribute(k,attrs[k]);}
    }
    const mod = {};
-   new Function("module","require",code)(mod,()=>({Plugin,ItemView,setIcon,Menu,Notice,getLanguage:legacy?undefined:()=>locale,moment:{locale:()=>legacy?locale:"fr"},PluginSettingTab:class{},parseLinktext:link=>({path:link.split("#")[0]})}));
+   new Function("module","require",code)(mod,()=>({Plugin,ItemView,setIcon,Menu,Notice,requireApiVersion:version=>legacy?false:["1.7.2","1.8.7","1.13.0"].includes(version),getLanguage:legacy?undefined:()=>locale,moment:{locale:()=>legacy?locale:"fr"},PluginSettingTab:class{},parseLinktext:link=>({path:link.split("#")[0]})}));
    const plugin=new mod.exports();
    await plugin.onload();window.plugin=plugin;window.testView=plugin.view; await plugin.view.onOpen();
  },{files,icons,locale,legacy,code:fs.readFileSync(path.join(root,"main.js"),"utf8")});

@@ -1,7 +1,7 @@
 {
   "id": "slipbox-clusters",
   "name": "Slip-box Clusters",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "minAppVersion": "1.6.0",
   "description": "Explore note clusters built from the up property, follow links between clusters, and turn a cluster into a canvas for writing.",
   "author": "逃离平庸",

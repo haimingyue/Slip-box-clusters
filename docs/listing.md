@@ -1,4 +1,4 @@
-# Slip-box Clusters · 1.9.0
+# Slip-box Clusters · 1.9.1
 
 | Field | Value |
 | --- | --- |
@@ -57,6 +57,8 @@ Choose one set from [English](../screenshots/en/) or [简体中文](../screensho
 
 ## Release notes / 版本说明
 
-**1.9.0** adds ID sequence diagrams. Follow peers horizontally, branch at a new suffix, or switch to the original up links. Note properties and existing canvases stay unchanged.
+**1.9.1** checks the Obsidian API version before using newer language, settings and tab APIs. Older releases retain the fallback behavior. The map now uses a scoped padding rule.
 
-**1.9.0** 新增「按编号」布局。同级编号横向排列，追加编号形成分支。随时可以切回「按 up」查看原有关系。保留原笔记属性和已有白板。
+ID sequence diagrams are available in both title and ID views. Follow peers horizontally, branch at a new suffix, or switch to the original up links. Note properties and existing canvases stay unchanged.
+
+**1.9.1** 在读取界面语言、显示设置和打开标签页前检查 Obsidian API 版本，保留旧版兼容逻辑，并调整图谱容器样式。同级编号横向排列，追加编号形成分支。随时可以切回「按 up」查看原有关系。保留原笔记属性和已有白板。
