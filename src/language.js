@@ -75,9 +75,11 @@ const messages = {
   prevLinks: ["Previous external links", "上一页簇外连接"],
   nextLinks: ["Next external links", "下一页簇外连接"],
   bigHelp: ["Purple dashes show external links in view · See card details for the full list", "紫色虚线为可见卡片的簇外引用 · 完整引用见卡片详情"],
-  treeHelp: ["Solid lines show up links · Purple dashes show external links · Click an external card to visit it", "实线为 up · 紫色虚线为簇外引用 · 点击簇外卡片跳转"],
+  byNumber: ["ID sequence", "按编号"],
+  byUp: ["Up links", "按 up"],
+  treeHelp: ["The longest path runs straight · Solid lines show up links · Follow purple dashes to external cards", "最长序列水平展开 · 实线为 up · 紫色虚线为簇外引用 · 点击簇外卡片跳转"],
   singleHelp: ["This card has no up links to other cards.", "这张卡片尚未通过 up 连接其他卡片"],
-  plainHelp: ["Read left to right · Dark lines trace the path to the root · Drag to pan · Scroll to zoom", "从左向右展开 · 深色线追溯至起点 · 拖动画布，滚轮缩放"],
+  plainHelp: ["The longest path runs straight · Dark lines lead back to the root · Drag to pan · Scroll to zoom", "最长序列水平展开 · 深色线追溯至起点 · 拖动画布，滚轮缩放"],
   openNote: ["Open note", "打开笔记"],
   openError: ["Could not open this note. Refresh the map and try again.", "无法打开该笔记，请刷新卡片簇。"],
   broken: ["Unresolved up link (missing, outside the folder or self-referencing)", "up 未连接（缺失、范围外或自指）"],
@@ -117,6 +119,11 @@ function localize(locale) {
     "Saved "+path+" ("+ui.cards(n)+"). Opening a large canvas may be slow. ";
   ui.composeHint=(n,folder)=>zh?"用本簇 "+ui.cards(n)+"新建白板，保存在「"+folder+"」文件夹":
     "Create a canvas with "+ui.cards(n)+" in the "+folder+" folder";
+  ui.numberHelp=(mixed,external)=>[
+    zh?"实线按编号排列，追加一层编号形成分支":"Solid lines follow ID order. Each new suffix starts a branch.",
+    mixed && (zh?"灰色点线为 up":"Gray dots show up links"),
+    external && (zh?"紫色虚线为簇外引用":"Purple dashes show external links")
+  ].filter(Boolean).join(" · ");
   ui.otherFolder=zh?"Writing":"创作";
   return ui;
 }

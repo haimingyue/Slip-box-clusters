@@ -1,5 +1,5 @@
 const assert = require("assert").strict;
-const {makeGraph, inScope, upLinks, atlasLayout, updateLinks, outsideLinks} = require("./src/graph");
+const {numberSequence, branchRows, makeGraph, inScope, upLinks, atlasLayout, updateLinks, outsideLinks} = require("./src/graph");
 const path = name => "Slip-box/1 Cabinet/" + name + ".md";
 const file = basename => ({basename, path:path(basename)});
 assert.equal(inScope("Slip-box 2/x.md", "Slip-box"), false);
@@ -38,6 +38,60 @@ assert.equal(loop.cycle, true);
 assert.equal(loop.walk.length, 3);
 assert.equal(loop.extra.length, 1);
 assert.equal(run({}).nodes.size, 0);
+// A horizontal continuation at each fork, with side branches above and below.
+const sketch=run({A:[],B:["A"],C:["B"],D:["C"],E:["C"],F:["B"],G:["F"],H:["F"]}).clusters[0];
+const layout=branchRows(sketch);
+const row=name=>layout.rows.get(sketch.walk.find(n=>n.name===name));
+assert.equal(row("A"),row("D"));
+assert.equal(row("F"),row("G"));
+assert(row("E")<row("C") && row("F")>row("C") && row("H")>row("F"));
+function checkRows(group) {
+  const before=group.walk.map(n=>n.row);
+  const {rows,count}=branchRows(group);
+  assert.deepEqual(group.walk.map(n=>n.row),before);
+  assert.equal(rows.size,group.walk.length);
+  const occupied=new Set();
+  for(const n of group.walk) {
+    assert(rows.get(n)>=0 && rows.get(n)<count);
+    occupied.add(n.depth+"/"+rows.get(n));
+    if(n.tree.length) assert.equal(n.tree.filter(c=>rows.get(c)===rows.get(n)).length,1);
+  }
+  assert.equal(occupied.size,group.walk.length);
+  for(const root of group.roots) {
+    const branch=[root];
+    for(const n of branch) branch.push(...n.tree);
+    assert.equal(Math.max(...branch.map(n=>n.depth)),Math.max(...branch.filter(n=>rows.get(n)===rows.get(root)).map(n=>n.depth)));
+  }
+}
+for(const group of [sketch,joined,loop,...graph.groups]) checkRows(group);
+for(const fanout of [1,2,3,7,160]) {
+  const tree=Object.fromEntries(Array.from({length:160},(_,i)=>["N"+i,i?["N"+Math.floor((i-1)/fanout)]:[]]));
+  checkRows(run(tree).clusters[0]);
+}
+// ID order has its own edges and rows, even when metadata says otherwise.
+const sampleBox=run({
+  "1-8":[], "1-8a":["1-8"], "1-8a1":["1-8a"], "1-8a2":["1-8"],
+  "1-8a10":["1-8a1"], "1-8b":["1-8"], "1-8c":["1-8"], "1-8c1":["1-8c"],
+  "1-8c2":["1-8c1"], "1-8c3":["1-8c2"], "1-8d":["1-8c"], "1-6b":["1-8c"]
+}).clusters[0];
+const original=sampleBox.walk.map(n=>[n.code,n.row,n.depth,...n.parents]);
+const projected=numberSequence(sampleBox);
+const idRows=branchRows(projected);
+const at=code=>projected.nodes.find(n=>n.code===code);
+const sameLine=code=>projected.walk.filter(n=>idRows.rows.get(n)===idRows.rows.get(at(code))).map(n=>n.code);
+assert.deepEqual(sameLine("1-8"),["1-8","1-8a","1-8b","1-8c","1-8d"]);
+assert.equal(at("1-8a1").continuation,at("1-8a2"));
+assert.equal(at("1-8a2").continuation,at("1-8a10"));
+assert(at("1-8a1").parents.has(at("1-8a")));
+assert(at("1-8c1").parents.has(at("1-8c")));
+assert(at("1-6b").upOnly && at("1-6b").parents.has(at("1-8c")));
+for(const id of ["1-8a1","1-8c1"]) assert(idRows.rows.get(at(id))<idRows.rows.get(at("1-8")));
+assert.deepEqual(original,sampleBox.walk.map(n=>[n.code,n.row,n.depth,...n.parents]));
+assert.equal(projected.walk.length,sampleBox.nodes.length);
+assert.equal(numberSequence(loop),null);
+const suffixRoot=numberSequence(run({"2-1a":[], "2-1a1":["2-1a"], "2-1b":["2-1a"]}).clusters[0]);
+assert.equal(suffixRoot.root.continuation.code,"2-1b");
+assert.equal(numberSequence(run({"1-1":[], "1-1a One":["1-1"], "1-1a Two":["1-1"]}).clusters[0]),null);
 const atlas = atlasLayout(graph);
 assert.equal(atlas.points.size, 6);
 assert.equal(atlas.links.length, 2);

@@ -71,6 +71,15 @@ function fixture(zh) {
         const body=await page.locator("#view").innerText();
         assert.doesNotMatch(body,/undefined|\[object Object\]|NaN/);
         if(!zh) assert.doesNotMatch(body,/[\u4e00-\u9fff]/u);
+        if(!mobile && (name==="02-branch" || name==="05-sequence")) {
+          assert(await page.locator(".sc-stage").evaluate(el=>{
+            const area=el.getBoundingClientRect();
+            return [...el.querySelectorAll(".sc-point")].every(point=>{
+              const r=point.getBoundingClientRect();
+              return r.left>=area.left && r.right<=area.right && r.top>=area.top && r.bottom<=area.bottom;
+            });
+          }),"A diagram node extends outside the screenshot");
+        }
         const file=path.join(output,(mobile?"mobile-":"")+name+".png");
         const data=await page.screenshot({path:file});
         assert(data.length<5000000);
@@ -96,6 +105,14 @@ function fixture(zh) {
       await page.evaluate(()=>window.testView.focusCard(window.testView.graph.ordered.find(n=>n.code==="1-1a")));
       if(mobile) await click(".sc-detailbar .sc-mode:last-child");
       assert.equal(await page.locator(".sc-compose-main").innerText(),zh?"创作":"Compose");
+      if(!mobile) {
+        await click(".sc-legend .sc-modes:last-child .sc-mode:last-child");
+        await click(".sc-stage .sc-zoom button:nth-child(2)");
+        await shot("05-sequence");
+        await click(".sc-legend .sc-modes:last-child .sc-mode:first-child");
+        await click(".sc-layout button:last-child");
+        await click(".sc-stage .sc-zoom button:nth-child(2)");
+      }
       await shot("02-branch");
       await click(".sc-compose-main");
       assert.equal(await page.evaluate(()=>window.boards[window.opened].nodes.length),8);

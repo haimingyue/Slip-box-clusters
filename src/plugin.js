@@ -4,7 +4,7 @@ const {localize} = require("./language");
 // getLanguage was introduced in Obsidian 1.8.7. Use the host locale on older versions.
 const ui = localize(typeof getLanguage==="function" ? getLanguage() : moment?.locale?.() || "en");
 const {makeBoard,saveBoard,writingFolder} = require("./creation");
-const {graphSteps, updateLinks, inScope, byName, atlasLayout, outsideLinks} = require("./graph");
+const {numberSequence, branchRows, graphSteps, updateLinks, inScope, byName, atlasLayout, outsideLinks} = require("./graph");
 const SVG_LIMIT = 160;
 const VIEW = "slipbox-clusters-view";
 const DEFAULT = "Slip-box";
@@ -54,35 +54,24 @@ function excerpt(text) {
     .replace(/^[#>\s-]+/gm, "").replace(/[*_~\x60]/g, "").trim().slice(0, 360);
 }
 
-// Pack each column in tree order. Reserve space for later siblings before
-// placing a node near its preferred branch position.
-function titleLayout(group, heights, cardWidth) {
-  const gap = 14, pitch = cardWidth + 36;
-  const columns = Array.from({length:group.depth + 1}, () => ({cards:[], total:0}));
-  let height = 0;
-  for (const n of group.walk) {
-    const col = columns[n.depth];
-    col.cards.push(n);
-    col.total += heights.get(n) + gap;
-    height = Math.max(height, col.total);
+// Cards sharing a straight run have a common center, even for wrapped titles.
+function titleLayout(group, tracks, heights, cardWidth, pitch) {
+  const sizes=Array(tracks.count).fill(0);
+  for(const n of group.walk) {
+    const i=tracks.rows.get(n);
+    sizes[i]=Math.max(sizes[i],heights.get(n));
   }
-  const positions = new Map();
-  for (const col of columns) {
-    let top = 0, remaining = col.total;
-    for (const n of col.cards) {
-      const slot = heights.get(n) + gap;
-      const ideal = (n.row + 0.5) * height / group.height;
-      const y = Math.min(height - remaining + slot / 2, Math.max(ideal, top + slot / 2));
-      positions.set(n, y);
-      top = y + slot / 2;
-      remaining -= slot;
-    }
-  }
-  const width = Math.max(680, group.depth * pitch + cardWidth + 32);
-  const fullHeight = Math.max(350, height + 24);
-  return {width, height:fullHeight,
-    x:n => width / 2 + (n.depth - group.depth / 2) * pitch,
-    y:n => positions.get(n) + (fullHeight - height) / 2};
+  let total=0;
+  const centers=sizes.map(size=>{
+    const y=total+size/2;
+    total+=size+16;
+    return y;
+  });
+  const width=Math.max(680,group.depth*pitch+cardWidth+40);
+  const height=Math.max(350,total+32);
+  return {width,height,
+    x:n=>width/2+(n.depth-group.depth/2)*pitch,
+    y:n=>centers[tracks.rows.get(n)]+(height-total+16)/2};
 }
 
 // Place each external card in a free slot next to the branch that cites it.
@@ -90,7 +79,7 @@ function titleLayout(group, heights, cardWidth) {
 // coordinates fixed prevents external references from changing its order.
 function attachOutside(group, links, layout, heights, titles) {
   const half=n=>titles?heights.get(n)/2:25;
-  const pitch=titles?220:112, gap=titles?14:8;
+  const pitch=layout.pitch, gap=titles?14:8;
   const columns=new Map(),positions=new Map();
   const slots=i=>{
     if(!columns.has(i)) columns.set(i,[]);
@@ -101,20 +90,28 @@ function attachOutside(group, links, layout, heights, titles) {
     slots(n.depth).push([y-half(n),y+half(n)]);
   }
   for(const target of links) {
-    const col=target.depth, list=slots(col);
     const preferred=target.sources.reduce((sum,a)=>sum+layout.y(a),0)/target.sources.length;
-    const h=half(target);
-    let best=Infinity, start=-Infinity;
-    list.sort((a,b)=>a[0]-b[0]);
-    for(const [lo,hi] of [...list,[Infinity,Infinity]]) {
-      if(lo-start>=2*(h+gap)) {
-        const y=Math.max(start+h+gap,Math.min(preferred,lo-h-gap));
-        if(Math.abs(y-preferred)<Math.abs(best-preferred)) best=y;
+    const h=half(target), other=2*target.sources[0].depth-target.depth;
+    const candidates=[target.depth];
+    // A crowded column can send a dashed link to the far end of the graph.
+    // Also try the opposite side, remaining one column from every source.
+    if(other>=0 && other<=group.depth) candidates.push(other);
+    let best;
+    for(const col of candidates) {
+      const list=slots(col);
+      let start=-Infinity;
+      list.sort((a,b)=>a[0]-b[0]);
+      for(const [lo,hi] of [...list,[Infinity,Infinity]]) {
+        if(lo-start>=2*(h+gap)) {
+          const y=Math.max(start+h+gap,Math.min(preferred,lo-h-gap));
+          const score=Math.abs(y-preferred)+(col===target.depth?0:h);
+          if(!best || score<best.score) best={col,y,score};
+        }
+        start=hi;
       }
-      start=hi;
     }
-    list.push([best-h,best+h]);
-    positions.set(target,{x:layout.x(group.root)+col*pitch,y:best});
+    slots(best.col).push([best.y-h,best.y+h]);
+    positions.set(target,{x:layout.x(group.root)+best.col*pitch,y:best.y});
   }
   const X=n=>positions.get(n)?.x ?? layout.x(n);
   const Y=n=>positions.get(n)?.y ?? layout.y(n);
@@ -128,16 +125,18 @@ function attachOutside(group, links, layout, heights, titles) {
 
 function diagram(parent, group, onPick, titles = false, external = []) {
   const mini = !onPick;
+  const tracks=branchRows(group);
   const cardWidth = 184;
-  let width = mini ? 260 : Math.max(510, group.depth * 112 + 136);
-  let height = mini ? 116 : Math.max(320, (group.height - 1) * 56 + 94);
-  const dx = mini ? Math.min(72, 216 / Math.max(1, group.depth)) : 112;
-  const dy = mini ? Math.min(34, 94 / Math.max(1, group.height - 1)) : 56;
+  const pitch=titles ? cardWidth+52 : group.copies?96:112;
+  let width = mini ? 260 : Math.max(510, group.depth * pitch + 136);
+  let height = mini ? 116 : Math.max(320, (tracks.count - 1) * 56 + 94);
+  const dx = mini ? Math.min(72, 216 / Math.max(1, group.depth)) : pitch;
+  const dy = mini ? Math.min(34, 94 / Math.max(1, tracks.count - 1)) : 56;
   // Outside links can resize the viewBox after the tree's slots are reserved.
   // Anchor the tree to its original center so those slots stay valid.
   const originX = width / 2, originY = height / 2;
   let x = n => originX + (n.depth - group.depth / 2) * dx;
-  let y = n => originY + (n.row - (group.height - 1) / 2) * dy - (mini ? 0 : 8);
+  let y = n => originY + (tracks.rows.get(n) - (tracks.count - 1) / 2) * dy - (mini ? 0 : 8);
   const canvas = svg(parent, "svg", {viewBox: [0, 0, width, height].join(" "), class: "sc-map"});
   if (mini) canvas.setAttribute("aria-hidden", "true");
   else canvas.setAttribute("aria-label", ui.tree);
@@ -150,9 +149,16 @@ function diagram(parent, group, onPick, titles = false, external = []) {
     const end = x(b) + (x(a) >= x(b) ? offset : -offset);
     const mid = (start + end) / 2;
     const bend = outside || x(b) > x(a) ? 0 : (mini ? 13 : 38);
-    const d = "M" + start + " " + y(a) + " C" + (mid + bend) + " " + (y(a) - bend) +
+    let d = "M" + start + " " + y(a) + " C" + (mid + bend) + " " + (y(a) - bend) +
       " " + (mid + bend) + " " + (y(b) - bend) + " " + end + " " + y(b);
-    const path = svg(lines, "path", {d, class: "sc-edge" + (outside ? " sc-outlink" : extra ? " sc-extra" : "")});
+    if(!extra && !outside) {
+      const from=y(a),to=y(b),dir=Math.sign(to-from);
+      const r=Math.min(mini?7:16,(end-start)/3,Math.abs(to-from)/2);
+      d=from===to ? `M${start} ${from} H${end}` :
+        `M${start} ${from} H${mid-r} Q${mid} ${from} ${mid} ${from+dir*r}`+
+        ` V${to-dir*r} Q${mid} ${to} ${mid+r} ${to} H${end}`;
+    }
+    const path = svg(lines, "path", {d, class: "sc-edge" + (outside ? " sc-outlink" : extra ? " sc-extra" : b.upOnly ? " sc-up-only" : "")});
     if (!mini) edges.push({a, b, path, outside});
   }
   const marks = new Map();
@@ -160,7 +166,8 @@ function diagram(parent, group, onPick, titles = false, external = []) {
   const tooltip = !mini && el(parent, "div", "tooltip");
   const radius = mini ? Math.max(1.3, Math.min(4.3, dy * 0.34, dx * 0.35)) : 7;
   const neighbors=new Map();
-  for(const {a,b} of external) {
+  for(const {a:source,b} of external) {
+    const a=group.copies?.get(source) ?? source;
     const depth=a.depth===0 && group.depth>0 ? -1 : a.depth+1;
     const key=depth+"/"+b.path;
     if(!neighbors.has(key)) neighbors.set(key,{target:b,depth,sources:[]});
@@ -168,7 +175,7 @@ function diagram(parent, group, onPick, titles = false, external = []) {
   }
   const outside=[...neighbors.values()];
   group.walk.concat(outside).forEach(n => {
-    const cardNode=n.target||n;
+    const cardNode=n.target||n.source||n;
     const root = !n.target && (!n.parents.size || n === group.root);
     const dot = svg(layer, "g", {transform: n.target ? "translate(0,0)" : "translate(" + x(n) + "," + y(n) + ")",
       class: "sc-point" + (root ? " sc-root" : n.target ? " sc-outside" : "")});
@@ -201,10 +208,10 @@ function diagram(parent, group, onPick, titles = false, external = []) {
   const heights = new Map();
   if (titles) {
     for (const [n, card] of cards) heights.set(n, card.offsetHeight || 102);
-    ({width, height, x, y} = titleLayout(group, heights, cardWidth));
+    ({width, height, x, y} = titleLayout(group, tracks, heights, cardWidth, pitch));
   }
   if(outside.length) {
-    ({width,height,x,y}=attachOutside(group,outside,{x,y},heights,titles));
+    ({width,height,x,y}=attachOutside(group,outside,{x,y,pitch},heights,titles));
     for(const n of outside) for(const a of n.sources) edge(a,n,false,true);
   }
   if (titles || outside.length) {
@@ -220,7 +227,8 @@ function diagram(parent, group, onPick, titles = false, external = []) {
   for (const [a, b] of group.extra) edge(a, b, true);
   if (mini) return;
   const viewport = panZoom(parent, canvas, width, height, titles);
-  const highlight = selected => {
+  const highlight = current => {
+    const selected=group.copies?.get(current) ?? current;
     const lineage = new Set([selected]);
     for (const n of lineage) for (const parent of n.parents) lineage.add(parent);
     for (const [n, mark] of marks) {
@@ -234,6 +242,7 @@ function diagram(parent, group, onPick, titles = false, external = []) {
       }
       path.classList.toggle("sc-hot", lineage.has(b));
       path.classList.toggle("sc-next", a === selected);
+      if(lineage.has(b)) lines.append(path);
     }
     viewport.reveal(marks.get(selected), x(selected), y(selected));
   };
@@ -292,7 +301,8 @@ function panZoom(parent, canvas, width, height, titles = false, camera = null) {
     function resize() {
       const next=Math.min(canvas.clientWidth/width,canvas.clientHeight/height);
       if(!next || next===fit) return;
-      const unit=fit ? fit*zoom : Math.max(titles ? .81 : .85,Math.min(titles?1:1.15,next));
+      const minimum=canvas.clientWidth>=900 ? (titles ? .64 : .75) : (titles ? .81 : .85);
+      const unit=fit ? fit*zoom : Math.max(minimum,Math.min(titles?1:1.15,next));
       fit=next;zoom=unit/fit;
       paint();
     }
@@ -491,6 +501,7 @@ class ClusterView extends ItemView {
     this.query = "";
     this.mode = "map";
     this.showTitles = true;
+    this.byNumber = true;
     this.showOutside = true;
     this.outsidePage = 0;
     this.trail = [];
@@ -639,7 +650,7 @@ class ClusterView extends ItemView {
           el(top, "span", "code", group.root.code || ui.cluster);
           el(top, "span", "count", ui.shortCards(group.nodes.length));
           const map = el(tile, "div", "mini");
-          if (group.nodes.length<=SVG_LIMIT) diagram(map, group);
+          if (group.nodes.length<=SVG_LIMIT) diagram(map, (this.byNumber && numberSequence(group)) || group);
           else el(map,"span","bigsize",ui.shortCards(group.nodes.length)+" · "+ui.layerHint);
           el(tile, "div", "title", group.root.title);
           el(tile, "div", "caption", ui.branches(group.branches) +
@@ -745,8 +756,10 @@ class ClusterView extends ItemView {
     const columns = el(wrap, "div", "columns");
     const main = el(columns, "div", "main");
     const legend = el(main, "div", "legend");
+    const sequence=this.mode==="map" && group.nodes.length<=SVG_LIMIT ? numberSequence(group) : null;
+    const diagramGroup=(this.byNumber && sequence) || group;
     el(legend, "strong", "", ui.cards(group.nodes.length));
-    el(legend, "span", "", ui.branches(group.branches));
+    el(legend, "span", "", ui.branches(diagramGroup.branches));
     if (group.cycle) el(legend, "span", "warn", ui.cycle);
     const links=[];
     if(this.mode==="map" && group.bridges?.size) {
@@ -778,6 +791,17 @@ class ClusterView extends ItemView {
       if(this.showOutside && group.bridges?.size) el(main,"div","hint",ui.bigHelp);
       this.highlight=n=>this.canvasMap.locate(n);
     } else if (this.mode === "map") {
+      if(sequence) {
+        const layout=el(legend,"div","modes");
+        layout.classList.add("sc-layout");
+        for(const [byNumber,name] of [[true,ui.byNumber],[false,ui.byUp]]) {
+          pressed(btn(layout,"mode",name,()=>{
+            if(this.byNumber===byNumber) return;
+            this.byNumber=byNumber;
+            this.detail();
+          }),this.byNumber===byNumber);
+        }
+      }
       const labels = el(legend, "div", "modes");
       for (const [titles, name] of [[true,ui.titles],[false,ui.ids]]) {
         pressed(btn(labels, "mode", name, () => {
@@ -787,9 +811,9 @@ class ClusterView extends ItemView {
         }), this.showTitles === titles);
       }
       const stage = el(main, "div", "stage");
-      el(main, "div", "hint", links.length ? ui.treeHelp :
+      el(main, "div", "hint", diagramGroup.copies ? ui.numberHelp(diagramGroup.nodes.some(n=>n.upOnly),links.length) : links.length ? ui.treeHelp :
         group.nodes.length === 1 ? ui.singleHelp : ui.plainHelp);
-      this.highlight = diagram(stage, group, n => this.focusCard(n), this.showTitles,links);
+      this.highlight = diagram(stage, diagramGroup, n => this.focusCard(n), this.showTitles,links);
     } else {
       const list = el(main, "div", "outline");
       this.highlight = n => {

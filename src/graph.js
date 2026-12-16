@@ -206,6 +206,137 @@ function makeGraph(...args) {
   return part.value;
 }
 
+// Build a display-only forest. Never replace indexed parents, list order or
+// the edges used for Canvas. A chain follows peers, not the longest subtree.
+function numberSequence(group) {
+  if(group.nodes.length<2) return null;
+  const copies=new Map(), codes=new Map(), families=new Map();
+  for(const source of group.nodes) {
+    const node={source,name:source.name,code:source.code,title:source.title,
+      tree:[],parents:new Set(),depth:0,continuation:null};
+    copies.set(source,node);
+    const key=node.code.toLowerCase();
+    if(key) codes.set(key,codes.has(key)?null:node);
+  }
+  // Each suffix is one level, so a1 and a10 are peers, not ancestors.
+  // Ambiguous IDs are kept out of the inferred sequence.
+  for(const [key,node] of codes) {
+    if(!node) continue;
+    const match=key.match(/^(.*\d)[a-z]+$|^(.*[a-z])\d+$/);
+    if(!match) continue;
+    const prefix=match[1] || match[2];
+    if(!families.has(prefix)) families.set(prefix,[]);
+    families.get(prefix).push(node);
+  }
+  let inferred=0;
+  function connect(parent,child,straight,up=false) {
+    child.parents.add(parent);
+    parent.tree.push(child);
+    if(straight) parent.continuation=child;
+    if(up) child.upOnly=true;
+    else inferred++;
+  }
+  const root=copies.get(group.root);
+  for(const [prefix,peers] of families) {
+    const base=codes.get(prefix);
+    if(base) connect(base,peers[0],(base===root && !base.continuation) || !/[a-z]/.test(prefix));
+    for(let i=1;i<peers.length;i++) connect(peers[i-1],peers[i],true);
+  }
+  if(!inferred) return null;
+  // Keep out-of-family cards (or cards without IDs) near their actual parent.
+  // A true up edge can point backwards relative to ID order, so skip cycles.
+  for(const source of group.walk) {
+    const node=copies.get(source);
+    if(node.parents.size || node===root) continue;
+    for(const p of source.parents) {
+      const parent=copies.get(p);
+      let ancestor=parent;
+      while(ancestor && ancestor!==node) ancestor=ancestor.parents.values().next().value;
+      if(ancestor) continue;
+      connect(parent,node,false,true);
+      break;
+    }
+  }
+  const nodes=[...copies.values()];
+  const roots=nodes.filter(n=>!n.parents.size);
+  const first=roots.indexOf(root);
+  if(first>0) roots.unshift(...roots.splice(first,1));
+  const walk=roots.slice();
+  let depth=0;
+  for(const node of walk) for(const child of node.tree) {
+    child.depth=node.depth+1;
+    depth=Math.max(depth,child.depth);
+    walk.push(child);
+  }
+  return {nodes,walk,roots,root:roots[0],depth,extra:[],copies,
+    branches:nodes.filter(n=>n.tree.length>1).length};
+}
+
+// Small cluster diagrams only. Keep the chosen continuation straight, then
+// pack each sibling against the existing outline, one column at a time.
+// This leaves list order, atlas coordinates and saved canvas rows untouched.
+function branchRows(group) {
+  const profiles=new Map(), shifts=new Map(), signs=new Map(), rows=new Map();
+  function stack(children,reserve=false,byNumber=false) {
+    const outline=reserve?[{lo:0,hi:0}]:[];
+    let above=0,below=0;
+    for(const child of children) {
+      const original=profiles.get(child);
+      let best;
+      // Mirror secondary branches if that moves their root nearer the
+      // junction, keeping the smaller forks facing away from the main line.
+      for(const sign of outline.length ? [1,-1] : [1]) {
+        const shape=sign===1?original:original.map(col=>({lo:-col.hi,hi:-col.lo}));
+        let up=0,down=0;
+        for(let i=0;i<Math.min(shape.length,outline.length);i++) {
+          up=Math.min(up,outline[i].lo-shape[i].hi-1);
+          down=Math.max(down,outline[i].hi-shape[i].lo+1);
+        }
+        const min=Math.min(...shape.map(col=>col.lo)), max=Math.max(...shape.map(col=>col.hi));
+        for(const shift of byNumber ? [child.upOnly?down:up] : [up,down]) {
+          const extent=shift<0 ? Math.max(-above,-shift-min) : Math.max(below,shift+max);
+          if(!best || extent<best.extent || (extent===best.extent && Math.abs(shift)<Math.abs(best.shift))) {
+            best={shape,shift,extent,sign};
+          }
+        }
+      }
+      const {shape,shift,sign}=best;
+      signs.set(child,sign);
+      shifts.set(child,shift);
+      for(let i=0;i<shape.length;i++) {
+        const lo=shape[i].lo+shift, hi=shape[i].hi+shift;
+        if(!outline[i]) outline.push({lo,hi});
+        else {
+          outline[i].lo=Math.min(outline[i].lo,lo);
+          outline[i].hi=Math.max(outline[i].hi,hi);
+        }
+        above=Math.min(above,lo);
+        below=Math.max(below,hi);
+      }
+    }
+    return outline;
+  }
+  for(let i=group.walk.length-1;i>=0;i--) {
+    const n=group.walk[i];
+    let main=n.continuation;
+    if(main===undefined) {
+      main=n.tree[0];
+      for(const c of n.tree) if(profiles.get(c).length>profiles.get(main).length) main=c;
+    }
+    const children=main?[main,...n.tree.filter(c=>c!==main)]:n.tree;
+    profiles.set(n,[{lo:0,hi:0},...stack(children,!main && children.length>0,!!group.copies)]);
+  }
+  const outline=stack(group.roots);
+  const top=Math.min(...outline.map(col=>col.lo));
+  const count=Math.max(...outline.map(col=>col.hi))-top+1;
+  for(const root of group.roots) rows.set(root,shifts.get(root)-top);
+  for(const n of group.walk) for(const child of n.tree) {
+    rows.set(child,rows.get(n)+signs.get(n)*shifts.get(child));
+    signs.set(child,signs.get(n)*signs.get(child));
+  }
+  return {rows,count};
+}
+
 // Arrange the forest on one plane. Coordinates start in label-sized units.
 // Balanced cuts give each group a stable home proportional to its size.
 function atlasLayout(graph, aspect = 1.9) {
@@ -344,4 +475,4 @@ function* outsideLinks(nodes) {
   }
 }
 
-module.exports = {makeGraph, graphSteps, updateLinks, inScope, upLinks, byName, atlasLayout, outsideLinks};
+module.exports = {numberSequence, branchRows, makeGraph, graphSteps, updateLinks, inScope, upLinks, byName, atlasLayout, outsideLinks};

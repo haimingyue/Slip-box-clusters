@@ -26,12 +26,15 @@ The property also accepts a list of links. Any cards connected by a chain of `up
 ![Eight clusters and two standalone cards on a zoomable map](./screenshots/en/01-overview.png)
 
 - **Open card map** shows all cards in the selected folder. Turn on **Cluster zoom** to see one circle per cluster. The number is the card count. Hollow circles are standalone cards. Click a cluster or scroll over it to see individual cards.
-- **Solid lines** show `up` relationships. **Dashed lines** show cross-links, including backlinks. Thicker dashes between collapsed clusters indicate more linked card pairs. The colors and distance help distinguish clusters and have no semantic meaning.
+- On the collection map, **solid lines** show `up` relationships. **Dashed lines** show cross-links, including backlinks. Thicker dashes between collapsed clusters indicate more linked card pairs. The colors and distance help distinguish clusters and have no semantic meaning.
 - Search by title or ID and press Enter to step through matches. From an open note, run **Find current note in its cluster**. In the zoomable map, use the arrow keys to pan, + and − to zoom, and Home to reset.
+- In diagrams of up to 160 cards, **ID sequence** connects peers such as `1-8a`, `1-8b` and `1-8c` horizontally. `1-8a1` and `1-8a2` form a branch from `1-8a`. Gray dotted links show parent relationships used to place cards outside the sequence. Choose **Up links** to see the original parent graph. This layout is used automatically if no sequence can be inferred. Title and ID labels work in both layouts. The outline, note details, cluster membership and canvas creation always use the original links.
 - Inside a cluster, select a card to read an excerpt, trace its parents, and check incoming and outgoing links. Click a purple external card to follow it and use the back arrow to return. Choose **List** for a compact outline.
 - **Needs review** identifies cycles, self-links, unresolved parents and links to parents outside the selected folder.
 
 Above 160 cards the map automatically uses cluster zoom. The same limit applies to individual branch diagrams. Large branches expand in stages. The map limits visible edges and detail during movement. Use card details for the full paginated list of relationships. Initial indexing depends on device memory, the metadata cache and link density.
+
+![Read peer IDs along the horizontal line and follow suffixes above it](./screenshots/en/05-sequence.png)
 
 [Browse clusters in dark mode](./screenshots/en/03-clusters.png) · [See the full card map](./screenshots/en/04-map.png) · [Narrow layout](./screenshots/en/mobile-02-branch.png)
 

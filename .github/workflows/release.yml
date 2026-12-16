@@ -1,0 +1,33 @@
+name: Publish Slip-box Clusters
+
+on:
+  push:
+    tags: ['1.9.0']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check version, build and test
+        run: |
+          test "$(node -p "require('./manifest.json').version")" = "$GITHUB_REF_NAME"
+          test "$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+          node build.cjs
+          node --check main.js
+          node test.cjs
+          sha256sum main.js manifest.json styles.css
+      - name: Publish the three installable assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sed '1,/^## Release notes/d' docs/listing.md > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Slip-box Clusters $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"

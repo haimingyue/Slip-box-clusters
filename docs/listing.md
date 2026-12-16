@@ -1,4 +1,4 @@
-# Slip-box Clusters · 1.7.0
+# Slip-box Clusters · 1.9.0
 
 | Field | Value |
 | --- | --- |
@@ -19,7 +19,7 @@ Explore note clusters built from the up property, follow links between clusters,
 
 Start with two notes. Put a link to the first in the second note’s `up` property. Open **Browse card clusters** to see the sequence. As you add notes, zoom out to see the whole collection or select a branch to read its cards in order.
 
-Solid lines trace parent links. Purple dashes show references and backlinks across clusters. Search by title or ID, preview a note, or follow a link into another branch.
+Choose ID sequence to read same-level IDs from left to right, or Up links to trace parent relationships. Purple dashes show references and backlinks across clusters. Search by title or ID, preview a note, or follow a link into another branch.
 
 When you are ready to write, choose **Compose**. A new canvas opens with the branch laid out for you. You can bring in related cards, move them around and draft alongside them. Moving cards leaves the original sequence intact. Editing a file card edits the original note.
 
@@ -35,7 +35,7 @@ Works offline without an account. Uses the `Slip-box` folder by default. Choose 
 
 在第二张卡片的 `up` 属性里链接第一张卡片，打开「卡片簇」，就能看到一条序列。卡片逐渐积累后，缩小图谱可以看全盒，放大一个簇就能顺着分支读到每张卡片。
 
-实线连接上下游卡片，紫色虚线标出簇外引用和反向引用。输入标题或编号即可定位卡片、阅读节选，或跳到相关分支。
+选择「按编号」可从左到右阅读同级卡片，切换到「按 up」可追溯上下游。紫色虚线标出簇外引用和反向引用。输入标题或编号即可定位卡片、阅读节选，或跳到相关分支。
 
 准备写作时，点「创作」就能把整个簇铺到新白板上。你也可以带入直接相关的簇外卡片，自由重排并添加草稿。移动卡片会保留原有序列，直接编辑文件卡片则会修改原笔记。
 
@@ -48,6 +48,7 @@ Choose one set from [English](../screenshots/en/) or [简体中文](../screensho
 | Image | English caption | 中文图注 |
 | --- | --- | --- |
 | `02-branch.png` | Read a branch and follow its external links. | 阅读分支，沿虚线查看簇外连接。 |
+| `05-sequence.png` | Read a sequence by ID and follow its branches. | 按编号浏览主线和分支。 |
 | `01-overview.png` | Zoom from the whole collection into a cluster. | 从全盒总览放大进入卡片簇。 |
 | `03-clusters.png` | Compare the size and shape of branches. | 对比各簇的大小和分支结构。 |
 | `04-map.png` | See individual cards and cross-links in dark mode. | 在深色图谱中查看卡片与跨簇引用。 |
@@ -56,6 +57,6 @@ Choose one set from [English](../screenshots/en/) or [简体中文](../screensho
 
 ## Release notes / 版本说明
 
-**1.7.0** follows the app language for commands, settings, graph controls and canvas actions. The map wraps English words more naturally. Switching languages reuses an existing writing folder when only one exists.
+**1.9.0** adds ID sequence diagrams. Follow peers horizontally, branch at a new suffix, or switch to the original up links. Note properties and existing canvases stay unchanged.
 
-**1.7.0** 让命令、设置、图谱和白板操作跟随应用语言，优化英文标题换行。切换语言时，若已有一个创作目录，插件会沿用它。
+**1.9.0** 新增「按编号」布局。同级编号横向排列，追加编号形成分支。随时可以切回「按 up」查看原有关系。保留原笔记属性和已有白板。

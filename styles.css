@@ -111,6 +111,7 @@
 .sc-columns { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(290px, 32%, 410px); grid-template-rows: 100%; }
 .sc-main { min-width: 0; }
 .sc-legend { padding: 10px 18px 8px; gap: 12px; flex-wrap: wrap; }
+.sc-legend .sc-layout + .sc-modes { margin-left: 0; }
 .sc-legend strong { color: var(--fg); font-size: 13px; }
 .sc-hint { padding: 10px 20px 15px; text-align: center; }
 .sc-stage {
@@ -145,6 +146,9 @@
 .sc-stage .sc-point:is(:hover,:focus-visible,[aria-pressed=true]) .sc-halo { opacity: .24; stroke: currentColor; stroke-width: 1.5; }
 .sc-stage .sc-point[aria-pressed=true] .sc-bead { stroke-width: 2.5; }
 .sc-stage .sc-edge { stroke-width: 2; stroke-opacity: .35; }
+.sc-stage .sc-edge:not(.sc-extra,.sc-outlink,.sc-up-only,.sc-hot,.sc-next) {
+  stroke: color-mix(in srgb, currentColor 40%, var(--bg)); stroke-opacity: 1;
+}
 .sc-stage .sc-edge.sc-next { stroke-opacity: .65; }
 .sc-stage .sc-edge.sc-hot { stroke-opacity: .95; stroke-width: 2.6; }
 .sc-stage .sc-ancestor text { fill: var(--ink); font-weight: 600; }
@@ -164,6 +168,7 @@
 .sc-stage .sc-outside text { fill: var(--outside); }
 .sc-stage .sc-edge.sc-outlink { stroke: var(--outside); stroke-dasharray: 6 5; stroke-width: 1.65; stroke-opacity: .74; }
 .sc-stage .sc-outlink.sc-active-link { stroke-width: 2.2; stroke-opacity: 1; }
+.sc-stage .sc-edge.sc-up-only { stroke: var(--muted); stroke-opacity: .9; stroke-dasharray: 2 4; stroke-linecap: round; }
 .sc-stage .sc-edge.sc-extra:not(.sc-hot) { stroke-width: 1.25; }
 .sc-tooltip {
   position: absolute; top: 4px; left: 50%; transform: translateX(-50%); pointer-events: none;
