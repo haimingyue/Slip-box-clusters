@@ -2,7 +2,12 @@ name: Publish Slip-box Clusters
 
 on:
   push:
-    tags: ['1.9.0']
+    branches: [main]
+    paths: ['.github/workflows/release.yml']
+  workflow_dispatch:
+
+env:
+  RELEASE_TAG: '1.9.0'
 
 permissions:
   contents: write
@@ -14,11 +19,12 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          ref: refs/tags/1.9.0
           persist-credentials: false
       - name: Check version, build and test
         run: |
-          test "$(node -p "require('./manifest.json').version")" = "$GITHUB_REF_NAME"
-          test "$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+          test "$(node -p "require('./manifest.json').version")" = "$RELEASE_TAG"
+          test "$(node -p "require('./package.json').version")" = "$RELEASE_TAG"
           node build.cjs
           node --check main.js
           node test.cjs
@@ -27,7 +33,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Already published'
+            exit 0
+          fi
           sed '1,/^## Release notes/d' docs/listing.md > "$RUNNER_TEMP/notes.md"
-          gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css \
+          gh release create "$RELEASE_TAG" main.js manifest.json styles.css \
             --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Slip-box Clusters $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+            --title "Slip-box Clusters $RELEASE_TAG" --notes-file "$RUNNER_TEMP/notes.md"
