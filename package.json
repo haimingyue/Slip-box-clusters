@@ -1,0 +1,21 @@
+{
+  "name": "slipbox-clusters",
+  "version": "1.7.0",
+  "license": "MIT",
+  "author": "逃离平庸",
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node test.cjs",
+    "lint": "eslint . --max-warnings 0",
+    "screenshots": "node scripts/showcase.cjs"
+  },
+  "devDependencies": {
+    "eslint": "^10.17.0",
+    "eslint-plugin-obsidianmd": "0.6.0",
+    "lucide": "1.8.0",
+    "obsidian": "1.16.0",
+    "playwright": "1.62.1",
+    "typescript": "~5.9.3"
+  }
+}

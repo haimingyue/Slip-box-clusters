@@ -1,0 +1,13 @@
+/node_modules/
+/main.js
+/preview.cjs
+/preview/
+/dist/
+.obsidian/
+.pnpm-store/
+.npm-cache/
+.DS_Store
+*.log
+*.zip
+.env
+.env.*
